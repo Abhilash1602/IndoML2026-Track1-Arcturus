@@ -2,7 +2,7 @@
 
 Training and inference code for our Track 1 system. For every clip it predicts the onset and offset of each noise event (breathing, horns, animals, alarms, music, machines, crying babies) in Vaani field recordings.
 
-**Final standing: 8th on the Phase 2 leaderboard** (leaderboard name: **asymptoticchase**).
+**Final ranking: 3rd place** at IndoML 2026 (80% leaderboard score + 20% organiser evaluation of novelty and architecture). Codabench Phase 2 leaderboard: 8th, score 1.5893 (leaderboard name: **asymptoticchase**).
 
 | Phase 2 test set | Combined | Event F1 | Segment Dice |
 |---|---|---|---|
