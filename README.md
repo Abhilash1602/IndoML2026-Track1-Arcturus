@@ -91,6 +91,10 @@ python inference/infer.py <input_audio_dir> <output_dir> [--device cuda:0]
   ```
   Times are in seconds. A clip with no detected event gets `"events": []`.
 - **Configuration:** `configs/model_config.yaml` (the settings of the submitted run).
+  To restore individually confident pieces when the verifier drops a vote-merged event,
+  set `event_decisions.restore_guarded` to `true` in a copy of the config and pass it
+  with `--config`. This is off by default. It leaves retained events and later verifier
+  pair merges unchanged.
 - **Reproduction check:** `python tools/verify_reproduction.py <output_dir>/predictions.jsonl <submitted zip>`. Rerunning from raw audio gave 5,484 of 5,517 clips identical to our submitted file, 28 within 10 ms, and 5 with a borderline event decided differently because of GPU floating-point noise.
 
 ## Training

@@ -25,7 +25,8 @@ def pipeline_args(cfg):
     assert x["merge_min_refiner_votes"] == 3 and x["verifier_merge_threshold"] == 0.6
     return ["--member-prefix", e["member_prefix"], "--no-gate", "--guard", str(x["confidence_guard"]),
             "--w", str(d["refiner_blend_weight"]), "--vdrop", str(x["verifier_drop_threshold"]),
-            "--fpthr", str(x["fp_filter_drop_threshold"]), "--tag", "final"]
+            "--fpthr", str(x["fp_filter_drop_threshold"]), "--tag", "final"] + (
+                ["--restore-guarded"] if x.get("restore_guarded", False) else [])
 
 
 def main():
