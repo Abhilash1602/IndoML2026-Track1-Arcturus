@@ -170,18 +170,23 @@ def oof_scores(X, y, key):
     return oof
 
 
-def apply_decisions(base, drop, merge):
-    """drop: set of (i, k); merge: set of (i, k) meaning merge event k with k+1."""
+def apply_decisions(base, drop, merge, *, fallback=None):
+    """Drop events or join adjacent pairs. For a deleted singleton, fallback
+    maps its original (clip, index) to events that should survive in its place.
+    """
     out = []
     for i, ev in enumerate(base):
         new, k = [], 0
         while k < len(ev):
+            first = k
             a, b = ev[k]
             while (i, k) in merge and k + 1 < len(ev):
                 k += 1
                 b = max(b, ev[k][1])
             if not ((i, k) in drop and ev[k] == (a, b)):  # never drop a merged event
                 new.append((a, b))
+            elif fallback is not None and k == first:
+                new.extend(fallback.get((i, k), ()))
             k += 1
         out.append(new)
     return out

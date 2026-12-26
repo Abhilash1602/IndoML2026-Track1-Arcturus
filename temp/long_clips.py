@@ -126,16 +126,24 @@ def extract(paths):
     return out
 
 
-def merge_by_votes(ev, voters, need):
+def merge_by_votes(ev, voters, need, *, return_parts=False):
+    """Optionally retain the original events in each consecutive vote group."""
     pv = [sum(any(fpf.overlap(ev[k], f) and fpf.overlap(ev[k + 1], f) for f in v) for v in voters) for k in range(len(ev) - 1)]
     new, src = [], []
+    parts = []
     for k, e in enumerate(ev):
         if new and pv[k - 1] >= need:
             new[-1] = (new[-1][0], max(new[-1][1], e[1]))
             src[-1] = None
+            if return_parts:
+                parts[-1].append(e)
         else:
             new.append(e)
             src.append(e)
+            if return_parts:
+                parts.append([e])
+    if return_parts:
+        return new, src, parts
     return new, src
 
 

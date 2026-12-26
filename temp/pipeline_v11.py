@@ -281,7 +281,8 @@ def base_prob(d, w, gated_only=False):
     return pb
 
 
-def final_events(d, D, i, w, post, table, gated_blend=True, no_gate=False, st=None, guard=None):
+def final_events(d, D, i, w, post, table, gated_blend=True, no_gate=False, st=None, guard=None,
+                 restore_guarded=False):
     """The full v11 recipe for one clip (d = extract_items record; D/i = its verifier view).
     Returns the final [(onset, offset)] list."""
     fp_model, pca_e, pca_p, me, mp = post
@@ -304,9 +305,12 @@ def final_events(d, D, i, w, post, table, gated_blend=True, no_gate=False, st=No
         p1 = set(e for e in ev if not any(fpf.overlap(e, f) for f in voters[0]) and not safe(e))
     else:
         p1 = set(e for e in ev if sum(any(fpf.overlap(e, f) for f in v) for v in voters) < P1_VOTES and not safe(e))
-    merged, src = merge_by_votes(ev, voters, 3)
+    merged, src, parts = merge_by_votes(ev, voters, 3, return_parts=True)
     st["merges"] += len(ev) - len(merged)
-    combo = [e for e, s in zip(merged, src) if not (s is not None and s in (p1 | p3))]
+    blocked = p1 | p3
+    # Verifier indices refer to the filtered list, so keep the original group indices.
+    keep = [k for k, s in enumerate(src) if s is None or s not in blocked]
+    combo = [merged[k] for k in keep]
     st["drops"] += len(merged) - len(combo)
     if combo:
         er = vf.event_rows(D, i, combo)
@@ -336,7 +340,13 @@ def final_events(d, D, i, w, post, table, gated_blend=True, no_gate=False, st=No
         dset = {(0, k) for k, s in enumerate(se) if s > VDROP and not safe(combo[k])}
         st["vdrops"] += len(dset)
         st["vmerges"] += len(mset)
-        combo = vf.apply_decisions([combo], dset, mset)[0]
+        fallback = {}
+        if restore_guarded and guard is not None:
+            for _, k in dset:
+                group = parts[keep[k]]
+                if len(group) > 1:
+                    fallback[0, k] = [e for e in group if safe(e)]
+        combo = vf.apply_decisions([combo], dset, mset, fallback=fallback)[0]
     if LONG_DICE is not None:
         combo = long_dice_edges(combo, P, *LONG_DICE)
     if SEBB_DROP is not None:
@@ -366,6 +376,8 @@ def main():
     ap.add_argument("--extra-prefix", default=None, help="append the 5 owbce<prefix>_* members as extra ensemble members")
     ap.add_argument("--replace-v4", default=None, help="ensemble mean uses owbce<prefix>_* students in place of the v4 members (originals still give features)")
     ap.add_argument("--guard", type=float, default=None, help="never drop events whose mean ensemble probability >= guard")
+    ap.add_argument("--restore-guarded", action="store_true",
+                    help="restore guarded pieces when the verifier drops a vote merge")
     ap.add_argument("--band", type=float, nargs=2, default=None, help="blend only frames with ensemble probability in (lo, hi)")
     ap.add_argument("--vdrop", type=float, default=0.35, help="verifier drop threshold")
     ap.add_argument("--vmerge", type=float, default=0.6, help="verifier merge threshold")
@@ -412,7 +424,8 @@ def main():
     for w in args.w:
         final, st = {}, dict(gated=0, merges=0, drops=0, vdrops=0, vmerges=0)
         for i, d in enumerate(data):
-            final[d["id"]] = final_events(d, D, i, w, post, table, args.gated_blend, args.no_gate, st, args.guard)
+            final[d["id"]] = final_events(d, D, i, w, post, table, args.gated_blend, args.no_gate, st,
+                                          args.guard, restore_guarded=args.restore_guarded)
         order = ([json.loads(l)["clip_id"] for l in zipfile.ZipFile("submission_v6.zip").read("predictions.jsonl").decode().splitlines()]
                  if os.path.exists("submission_v6.zip") else sorted(final))
         assert set(final) == set(order) and all(0 <= a < b for e in final.values() for a, b in e)
